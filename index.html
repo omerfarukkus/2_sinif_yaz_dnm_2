@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif 2. Sınıf Yaz Tatili Denemesi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0f9ff;
+            background-image: url('https://www.transparenttextures.com/patterns/light-paper-fibers.png');
+        }
+        .chalkboard {
+            background-color: #3a5a40; /* Tebeşir tahtası yeşili */
+            background-image: url('https://www.transparenttextures.com/patterns/subtle-zebra-3d.png');
+            color: #fefae0;
+            border: 10px solid #8c5a2d;
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3), inset 0 0 15px rgba(0,0,0,0.4);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+        }
+        .option-button {
+            transition: all 0.2s ease-in-out;
+            font-weight: 600;
+            border-radius: 12px;
+            border-bottom: 4px solid rgba(0,0,0,0.2);
+        }
+        .option-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+        .option-button:active {
+            transform: translateY(1px);
+            border-bottom-width: 2px;
+        }
+        .correct {
+            background-color: #4ade80 !important;
+            border-color: #22c55e !important;
+            color: white;
+            transform: scale(1.05);
+        }
+        .incorrect {
+            background-color: #f87171 !important;
+            border-color: #ef4444 !important;
+            color: white;
+            opacity: 0.7;
+        }
+        .disabled {
+            pointer-events: none;
+        }
+        .toast {
+            transition: all 0.5s ease-in-out;
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .star {
+            font-size: 3rem;
+            color: #e5e7eb; /* Gri */
+            transition: color 0.3s ease;
+        }
+        .star.filled {
+            color: #facc15; /* Sarı */
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="quiz-container" class="w-full max-w-2xl mx-auto">
+
+        <!-- Başlangıç Ekranı -->
+        <div id="start-screen" class="text-center p-8 bg-white rounded-2xl shadow-xl">
+            <h1 class="text-4xl md:text-5xl font-bold text-sky-600 mb-2">İnteraktif Deneme</h1>
+            <p class="text-xl text-slate-600 mb-8">Yaz Tatili Değerlendirme Sınavı-2</p>
+            <button id="start-btn" class="w-full bg-green-500 text-white font-bold py-4 px-8 rounded-xl text-2xl shadow-lg hover:bg-green-600 transition-transform transform hover:scale-105">Başla!</button>
+        </div>
+
+        <!-- Sınav Ekranı -->
+        <div id="quiz-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4 px-2">
+                <div id="progress-text" class="text-slate-700 font-bold text-lg">Soru 1/20</div>
+                <div id="lives-container" class="flex space-x-1 text-2xl">
+                    <!-- Canlar buraya eklenecek -->
+                </div>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-4 mb-6">
+                <div id="progress-bar" class="bg-sky-500 h-4 rounded-full transition-all duration-300" style="width: 5%"></div>
+            </div>
+
+            <div id="question-container" class="chalkboard p-6 md:p-8">
+                <h2 id="question-text" class="text-xl md:text-2xl mb-6 min-h-[100px]"></h2>
+                <div id="options-container" class="grid grid-cols-1 gap-4">
+                    <!-- Seçenekler buraya eklenecek -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Sonuç Ekranı -->
+        <div id="result-screen" class="hidden text-center p-8 bg-white rounded-2xl shadow-xl">
+            <h2 class="text-4xl font-bold text-slate-800 mb-4">Sınav Bitti!</h2>
+            <div id="star-container" class="flex justify-center my-6">
+                <span class="star">⭐</span>
+                <span class="star">⭐</span>
+                <span class="star">⭐</span>
+            </div>
+            <p class="text-2xl text-slate-700 mb-2">Toplam Puanın</p>
+            <p id="score-text" class="text-6xl font-bold text-sky-600 mb-8"></p>
+            <button id="restart-btn" class="w-full bg-sky-500 text-white font-bold py-4 px-8 rounded-xl text-2xl shadow-lg hover:bg-sky-600 transition-transform transform hover:scale-105">Tekrar Oyna</button>
+        </div>
+
+    </div>
+
+    <!-- Doğru/Yanlış Uyarısı -->
+    <div id="toast-notification" class="toast fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-2xl">
+        <span id="toast-text"></span>
+    </div>
+
+    <script>
+        // DOM Elementleri
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        const livesContainer = document.getElementById('lives-container');
+        
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        
+        const scoreText = document.getElementById('score-text');
+        const starContainer = document.getElementById('star-container');
+
+        const toast = document.getElementById('toast-notification');
+        const toastText = document.getElementById('toast-text');
+
+        // Sorular
+        const questions = [
+            // Türkçe
+            { category: 'turkce', question: "Aşağıdaki sözcüklerden hangisi hecelerine <span class='text-red-400 font-semibold'>yanlış</span> ayrılmıştır?", options: ["Ka-lem-lik", "O-kul-da", "Te-lev-iz-yon"], answer: "Te-lev-iz-yon" },
+            { category: 'turkce', question: "Hangi cümlede zıt anlamlı kelimeler bir arada kullanılmıştır?", options: ["Gece gündüz demeden çalıştı.", "Okuldan eve yürüdüm.", "Kırmızı araba çok hızlı."], answer: "Gece gündüz demeden çalıştı." },
+            { category: 'turkce', question: "'Doktor' kelimesinin eş anlamlısı hangi cümlede kullanılmıştır?", options: ["Öğretmen ödev verdi.", "Hastalanınca hekime gittik.", "Avukat duruşmaya girdi."], answer: "Hastalanınca hekime gittik." },
+            { category: 'turkce', question: "Aşağıdaki cümlelerin hangisinde yazım yanlışı vardır?", options: ["Herşey çok güzel olacak.", "Zeynep de bize katıldı.", "Türkiye'nin başkenti Ankara'dır."], answer: "Herşey çok güzel olacak." },
+            { category: 'turkce', question: "Aşağıdakilerden hangisi özel isimdir?", options: ["Ülke", "Gezegen", "Van Gölü"], answer: "Van Gölü" },
+            // Matematik
+            { category: 'matematik', question: "Aşağıdakilerden hangisi ritmik sayma <span class='text-red-400 font-semibold'>değildir?</span>", options: ["5 - 10 - 15 - 20", "3 - 6 - 8 - 11", "2 - 4 - 6 - 8"], answer: "3 - 6 - 8 - 11" },
+            { category: 'matematik', question: "Bir otobüste 15 erkek, 10 kadın yolcu vardır. Durakta otobüse erkek ve kadınların toplamı kadar da çocuk bindi. Otobüsteki toplam yolcu sayısı kaçtır?", options: ["40", "50", "25"], answer: "50" },
+            { category: 'matematik', question: "Aşağıdaki eşitliklerden hangisi <span class='text-red-400 font-semibold'>yanlıştır?</span>", options: ["7 x 3 = 21", "8 x 5 = 40", "9 x 2 = 16"], answer: "9 x 2 = 16" },
+            { category: 'matematik', question: "Günde 3 ekmek tüketen bir aile, bir haftada kaç ekmek tüketir?", options: ["21", "18", "10"], answer: "21" },
+            { category: 'matematik', question: "<div class='border rounded-lg p-3 mb-3 text-left text-base'><p>⭐ 1 metre 100 santimetredir.</p><p>❤️ Yarım saat 30 dakikadır.</p><p>🔵 1 yıl 4 mevsimdir.</p></div>Yukarıdaki ifadelerden kaç tanesi doğrudur?", options: ["1", "2", "3"], answer: "3" },
+            // Hayat Bilgisi
+            { category: 'hayat-bilgisi', question: "Okul kaynaklarını kullanırken hangisini <span class='text-red-400 font-semibold'>yapmamalıyız?</span>", options: ["Sıraların üzerini karalamalıyız.", "Muslukları açık bırakmamalıyız.", "Işıkları gereksiz yere yakmamalıyız."], answer: "Sıraların üzerini karalamalıyız." },
+            { category: 'hayat-bilgisi', question: "Aşağıdakilerden hangisi bir nezaket ifadesi <span class='text-red-400 font-semibold'>değildir?</span>", options: ["Lütfen sessiz olur musun?", "Çekil önümden!", "Afiyet olsun."], answer: "Çekil önümden!" },
+            { category: 'hayat-bilgisi', question: "Sağlıklı olmak için hangisini yapmalıyız?", options: ["Bol bol cips yemeliyiz.", "Kişisel temizliğimize özen göstermeliyiz.", "Çok geç saatlere kadar televizyon izlemeliyiz."], answer: "Kişisel temizliğimize özen göstermeliyiz." },
+            { category: 'hayat-bilgisi', question: "Aşağıdakilerden hangisi bir kara yolu taşıtı <span class='text-red-400 font-semibold'>değildir?</span>", options: ["Gemi", "Otobüs", "Motosiklet"], answer: "Gemi" },
+            { category: 'hayat-bilgisi', question: "Aşağıdakilerden hangisi doğal unsurlara bir örnektir?", options: ["Park", "Köprü", "Şelale"], answer: "Şelale" },
+            // İngilizce
+            { category: 'ingilizce', question: "Aşağıdaki eşleştirmelerden hangisi <span class='text-red-400 font-semibold'>yanlıştır?</span>", options: ["Mother - Anne", "Brother - Erkek kardeş", "Sister - Baba"], answer: "Sister - Baba" },
+            { category: 'ingilizce', question: "What colour is an orange?", options: ["Orange", "Blue", "Green"], answer: "Orange" },
+            { category: 'ingilizce', question: "How do you write '20' in English?", options: ["Twelve", "Twenty", "Ten"], answer: "Twenty" },
+            { category: 'ingilizce', question: "Where do we watch TV? In the ______.", options: ["bathroom", "living room", "kitchen"], answer: "living room" },
+            { category: 'ingilizce', question: "What do you use to smell?", options: ["nose", "mouth", "ears"], answer: "nose" }
+        ];
+
+        // Oyun Değişkenleri
+        let currentQuestionIndex;
+        let score;
+        let lives;
+        const totalLives = 4;
+        const optionColors = ['bg-sky-400', 'bg-amber-400', 'bg-rose-400'];
+
+        // Fonksiyonlar
+        function startGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = totalLives;
+
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            
+            updateLives();
+            displayQuestion();
+        }
+
+        function updateLives() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < totalLives; i++) {
+                const heart = document.createElement('span');
+                heart.textContent = i < lives ? '❤️' : '🤍';
+                livesContainer.appendChild(heart);
+            }
+        }
+
+        function displayQuestion() {
+            const currentQuestion = questions[currentQuestionIndex];
+            progressText.textContent = `Soru ${currentQuestionIndex + 1}/${questions.length}`;
+            progressBar.style.width = `${((currentQuestionIndex + 1) / questions.length) * 100}%`;
+            
+            questionText.innerHTML = currentQuestion.question;
+            optionsContainer.innerHTML = '';
+
+            currentQuestion.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = option;
+                button.classList.add('option-button', 'w-full', 'p-4', 'text-white', 'text-lg', optionColors[index % optionColors.length]);
+                button.onclick = () => selectAnswer(button, option, currentQuestion.answer);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(button, selectedOption, correctAnswer) {
+            optionsContainer.classList.add('disabled');
+            let isCorrect = selectedOption === correctAnswer;
+
+            if (isCorrect) {
+                score++;
+                button.classList.add('correct');
+                showToast('Doğru!', 'bg-green-500');
+            } else {
+                lives--;
+                button.classList.add('incorrect');
+                showToast('Yanlış!', 'bg-red-500');
+                
+                // Doğru cevabı göster
+                const correctButton = Array.from(optionsContainer.children).find(btn => btn.textContent === correctAnswer);
+                if (correctButton) {
+                    correctButton.classList.add('correct');
+                }
+                updateLives();
+            }
+
+            if (lives === 0) {
+                setTimeout(showResults, 1500);
+                return;
+            }
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length) {
+                    displayQuestion();
+                    optionsContainer.classList.remove('disabled');
+                } else {
+                    showResults();
+                }
+            }, 1500);
+        }
+
+        function showToast(message, bgColor) {
+            toastText.textContent = message;
+            toast.className = 'toast fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-2xl'; // Reset classes
+            toast.classList.add(bgColor, 'show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 1200);
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            
+            scoreText.textContent = `${score}/${questions.length}`;
+            
+            const stars = starContainer.children;
+            const percentage = (score / questions.length) * 100;
+            
+            // Yıldızları sıfırla
+            Array.from(stars).forEach(star => star.classList.remove('filled'));
+
+            if (percentage >= 85) {
+                stars[0].classList.add('filled');
+                stars[1].classList.add('filled');
+                stars[2].classList.add('filled');
+            } else if (percentage >= 50) {
+                stars[0].classList.add('filled');
+                stars[1].classList.add('filled');
+            } else if (percentage >= 25) {
+                stars[0].classList.add('filled');
+            }
+        }
+
+        // Olay Dinleyicileri
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
